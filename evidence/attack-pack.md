@@ -1,6 +1,6 @@
 # Attack pack results (Saged)
 
-Run: 2026-11-27T23:12:38.173Z against `http://7a84593305.execute-api.localhost.floci.io:4566` (Floci). Script: `tests/security/attack-pack.mjs`.
+Run: 2026-11-28T18:12:55.385Z against `http://7a84593305.execute-api.localhost.floci.io:4566` (Floci). Script: `tests/security/attack-pack.mjs`.
 Result: **12/12 attacks stopped.** No token, password or key is stored here.
 
 | ID | Category | Attack | Expected | Actual | Result |
@@ -11,12 +11,12 @@ Result: **12/12 attacks stopped.** No token, password or key is stored here.
 | AT-04 | Mass assignment | B creates a bucket with pk/sk/userId/id/status of victim A in the body; A tries to move a transaction to B by PATCHing userId/pk | extra fields ignored or refused: nothing planted in A's account, the transaction stays A's | bucket refused 400; planted in A: no; PATCH → 400, still A's: yes | PASS |
 | AT-05 | Race condition (business logic) | 10 expenses of 30 sent at the same moment to a bucket with a hard limit of 100 | at most 3 accepted (90), total spent never above 100 | 3 accepted, spent 90 of 100 | PASS |
 | AT-06 | Race condition (brute force) | 20 wrong passwords sent in parallel to one account (lockout is after 5) | at most 5 guesses checked, then locked (429); the right password is then refused while locked | 5 guesses checked (401), 5 got 429; right password afterwards → 429 | PASS |
-| AT-07 | User enumeration | Compare login answers and timing for a real and a made-up e-mail; register an e-mail that exists | login: same status, message and similar timing; register: reveals the e-mail exists (accepted risk, see note) | login same answer: yes (401); avg time 62 ms vs 65 ms; register existing → 409 EMAIL_TAKEN | PASS |
+| AT-07 | User enumeration | Compare login answers and timing for a real and a made-up e-mail; register an e-mail that exists | login: same status, message and similar timing; register: reveals the e-mail exists (accepted risk, see note) | login same answer: yes (401); avg time 81 ms vs 82 ms; register existing → 409 EMAIL_TAKEN | PASS |
 | AT-07b | User enumeration | Register with an e-mail that already exists | documented low-risk finding | 409 EMAIL_TAKEN | FINDING |
 | AT-08 | CORS | Browser pre-flight and GET from https://evil.example, compared with the real frontend origin | no Access-Control-Allow-Origin for evil.example (the browser blocks it); the frontend origin is allowed | evil.example → no ACAO header; frontend → http://localhost:4566 | PASS |
 | AT-09 | Information leakage | Malformed JSON, unknown and traversal paths, TRACE, null byte | short JSON errors with no stack trace, file path or library name; no X-Powered-By; security headers present | 0 responses leaked internals; X-Powered-By absent; nosniff + HSTS present; statuses 400, 400, 404, refused by client, 400 | PASS |
 | AT-10 | Cross-site scripting (stored) | Bucket named with an <img onerror> script payload, then check how the frontend would show it | API stores it as plain text or rejects it; frontend writes names with textContent/escaping; CSP present | API → 201 (stored as text: true); CSP meta tag: yes; unescaped HTML sinks in the frontend scripts: 0 | PASS |
-| AT-11 | Denial of service (flooding) | 60 requests at once from one user (stage limit 10/s, burst 20; Lambda reserved concurrency) | excess requests refused with 429 or 503, service still answers afterwards | {"200":12,"503":48} in 10.3 s; afterwards → 200 | PASS |
+| AT-11 | Denial of service (flooding) | 60 requests at once from one user (stage limit 10/s, burst 20; Lambda reserved concurrency) | excess requests refused with 429 or 503, service still answers afterwards | {"200":10,"503":50} in 13.9 s; afterwards → 200 | PASS |
 | AT-12 | Cloud storage exposure | Unsigned (anonymous) list and upload on the receipts, reports and audit-log buckets | 403 for every request; where the emulator cannot enforce it, the bucket settings that AWS enforces must block all public access | anonymous: pb-receipts-244694: list 200, put 200; pb-reports-244694: list 200, put 200; pb-audit-logs-244694: list 200, put not tried (write-once bucket) → Floci does not enforce S3 signatures. Settings: pb-receipts-244694: Block Public Access True/True/True/True, public policy none, public ACL grants none; pb-reports-244694: Block Public Access True/True/True/True, public policy none, public ACL grants none; pb-audit-logs-244694: Block Public Access True/True/True/True, public policy False, public ACL grants none | PASS |
 
 ## Details

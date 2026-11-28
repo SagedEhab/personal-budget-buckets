@@ -1,6 +1,6 @@
 {
   "api": "http://7a84593305.execute-api.localhost.floci.io:4566",
-  "ranAt": "2026-11-27T23:12:38.173Z",
+  "ranAt": "2026-11-28T18:12:55.384Z",
   "passed": 12,
   "total": 12,
   "results": [
@@ -63,7 +63,7 @@
       "category": "User enumeration",
       "attack": "Compare login answers and timing for a real and a made-up e-mail; register an e-mail that exists",
       "expected": "login: same status, message and similar timing; register: reveals the e-mail exists (accepted risk, see note)",
-      "actual": "login same answer: yes (401); avg time 62 ms vs 65 ms; register existing → 409 EMAIL_TAKEN",
+      "actual": "login same answer: yes (401); avg time 81 ms vs 82 ms; register existing → 409 EMAIL_TAKEN",
       "pass": true,
       "note": "Register says EMAIL_TAKEN, so sign-up can confirm an account exists. Most sites accept this for usability; the mitigations are the API rate limit and the CloudWatch FailedLogins alarm."
     },
@@ -108,7 +108,7 @@
       "category": "Denial of service (flooding)",
       "attack": "60 requests at once from one user (stage limit 10/s, burst 20; Lambda reserved concurrency)",
       "expected": "excess requests refused with 429 or 503, service still answers afterwards",
-      "actual": "{\"200\":12,\"503\":48} in 10.3 s; afterwards → 200",
+      "actual": "{\"200\":10,\"503\":50} in 13.9 s; afterwards → 200",
       "pass": true,
       "note": ""
     },
