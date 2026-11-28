@@ -210,13 +210,14 @@ for HOOK in services/*-service/infra/setup-*.sh; do
   bash "$HOOK" || echo "  ($HOOK did not finish: see output above)"
 done
 
-echo "Security and recovery: encryption key, backups, audit, alerts, firewall, key rotation"
+echo "Security and recovery: encryption key, backups, audit, alerts, firewall, key rotation, security guard"
 bash infra/security/setup-kms.sh      || echo "  (KMS setup incomplete: see output above)"
 bash infra/security/setup-backups.sh  || echo "  (backup setup incomplete: see output above)"
 bash infra/security/setup-audit.sh    || echo "  (audit setup incomplete: see output above)"
 bash infra/security/setup-alerts.sh   || echo "  (alerts setup incomplete: see output above)"
 bash infra/security/setup-waf.sh      || echo "  (WAF setup incomplete: see output above)"
 bash infra/security/setup-rotation.sh || echo "  (key rotation setup incomplete: see output above)"
+bash infra/security/setup-guard.sh    || echo "  (security guard setup incomplete: see output above)"
 
 echo
 echo "API:     $API_URL/api/auth/health"

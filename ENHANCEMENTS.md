@@ -334,6 +334,35 @@ Floci actually evaluates, and record the answer in §16.
   root sign-in, IAM changes, and attempts to switch off logging, the key, Config or GuardDuty.
 - Each rule was checked against a dangerous and a harmless sample event, and a test alert was delivered.
 
+### 5o. Self-healing security guard (EventBridge Scheduler + Lambda)
+**Owner:** Saged (infra) · **Done 28 Nov**, `infra/security/setup-guard.sh`, `infra/security/security-guard/index.js`
+
+**Why it is a good option:**
+- Misconfiguration is the most common cloud breach: one wrong click makes a private bucket public.
+  The guard runs every 5 minutes (EventBridge Scheduler) and compares the account with our secure baseline.
+- It **repairs** what is safe to repair: Block Public Access back on, public bucket-policy statements
+  removed (our HTTPS-only Deny is kept), public ACLs reset, missing encryption put back.
+- It **only alerts** where a person must decide: "*" permissions or admin policies on a `pb-*` role,
+  a bucket downgraded from its KMS key, JWT key rotation switched off. Its own role can read IAM, not change it.
+- Every finding is a log line (`SECURITY_DRIFT_FIXED` / `SECURITY_DRIFT_FOUND`) and one alert to `pb-ops-alarms`.
+- **Proof on Floci** (`--prove`, `evidence/security-guard-proof.txt`): Block Public Access deleted, a public
+  policy added and the KMS encryption removed on the reports bucket → one run repaired the first two,
+  flagged the third, alert delivered. Scheduled runs every 5 min seen in the logs. Tests SG-01..SG-07.
+- **Floci notes:** the buckets refuse ACLs altogether (so G3 is proved by unit test SG-04), and removing
+  encryption falls back to AES256 (the same as AWS), which is why the guard flags a KMS downgrade.
+
+### 5p. Ownership-probe (IDOR) alarm
+**Owner:** Saged (monitoring) · **Done 28 Nov**, in `infra/monitoring/setup-monitoring.sh`
+
+**Why it is a good option:**
+- Our ownership checks already refuse other users' records with 404. But someone *trying* many ids is an
+  attacker looking for a gap, and we should know. Each service already logs `*_NOT_FOUND_OR_NOT_OWNED`.
+- A CloudWatch metric filter on Buckets, Transactions and Insights counts them (`OwnershipProbes`); the
+  alarm `pb-ownership-probe` fires at 5 in 5 minutes and notifies `pb-ops-alarms`. The log line gives the
+  attacker's user id (no e-mail), so the account can be disabled.
+- **Proof on Floci** (`--prove`, `evidence/ownership-probe-alarm-proof.txt`): a test user probes another
+  user's bucket and made-up transaction ids → all refused → alarm in ALARM → notification delivered.
+
 ### Supply chain: Dependabot + CodeQL
 **Owner:** Saged · **Done 26 Nov** (config), `.github/dependabot.yml`, `.github/workflows/codeql.yml`
 - Dependabot opens pull requests for vulnerable npm libraries and GitHub Actions every week.
@@ -410,6 +439,8 @@ report sections, video). If time runs out, drop enhancements, not required work.
 | 5m Object Lock on audit logs | Saged | **Done 26 Nov**: AccessDenied on delete |
 | 5n Security alerts (EventBridge) | Saged | **Done 26 Nov**: 5/5 rules + delivery checked |
 | Dependabot + CodeQL | Saged | **Done 26 Nov** (config files); turn on alerts in repo settings |
+| 5o Self-healing security guard | Saged | **Done 28 Nov**: live proof PASS, scheduled every 5 min, SG-01..SG-07 |
+| 5p Ownership-probe (IDOR) alarm | Saged | **Done 28 Nov**: live proof PASS (8 probes → ALARM in 150 s, alert delivered) |
 
 **Totals:** Salma ≈ 5.25 h (5e, 4c, 5f part, scaling write-up) · Omar ≈ 5.25 h (5a, 5c, 5f part) ·
 Saged ≈ 5.2 h (5h, 5j, 2b, 4b, 3b, 5f part).
