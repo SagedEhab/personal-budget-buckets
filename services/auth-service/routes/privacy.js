@@ -79,7 +79,14 @@ function createPrivacy({ users, logger, requireAuth, publicUser, verifyPassword 
     // Re-authenticate: a stolen session alone must not be able to erase the account.
     let codeOk = true;
     if (user.mfaEnabled) {
-      const step = input.code ? totp.verifyCode(await mfaSecrets.decryptSecret(user.mfaSecret, user.id), input.code, { afterStep: user.mfaLastStep ?? -1 }) : null;
+      let secret = null;
+      try {
+        secret = await mfaSecrets.decryptSecret(user.mfaSecret, user.id);
+      } catch (error) {
+        if (error.code !== 'MFA_SECRET_UNREADABLE') throw error;
+        logger.error('MFA_SECRET_UNREADABLE', { requestId: req.requestId, userId: user.id });
+      }
+      const step = input.code && secret ? totp.verifyCode(secret, input.code, { afterStep: user.mfaLastStep ?? -1 }) : null;
       codeOk = step !== null;
       if (codeOk) await users.update(user.pk, user.sk, { mfaLastStep: step });
     }
