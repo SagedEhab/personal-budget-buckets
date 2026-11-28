@@ -26,17 +26,18 @@ function sha1Parts(password) {
 // Returns { checked: true, breached: boolean, count } or { checked: false, reason }.
 async function checkPassword(password) {
   const { prefix, suffix } = sha1Parts(password);
-  let res;
+  let text;
   try {
-    res = await fetchImpl(API + prefix, {
+    const res = await fetchImpl(API + prefix, {
       headers: { 'Add-Padding': 'true', 'User-Agent': 'personal-budget-buckets-auth' },
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
+    if (!res.ok) return { checked: false, reason: `http_${res.status}` };
+    // Reading the body is inside the try too: the timeout can also fire while the answer is arriving.
+    text = await res.text();
   } catch (error) {
-    return { checked: false, reason: error.name === 'TimeoutError' ? 'timeout' : 'network' };
+    return { checked: false, reason: error.name === 'TimeoutError' || error.name === 'AbortError' ? 'timeout' : 'network' };
   }
-  if (!res.ok) return { checked: false, reason: `http_${res.status}` };
-  const text = await res.text();
   for (const line of text.split('\n')) {
     const [s, c] = line.trim().split(':');
     if (s === suffix) {

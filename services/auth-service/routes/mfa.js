@@ -45,9 +45,26 @@ function createMfa({ users, logger, requireAuth, issueToken, publicUser, verifyP
   }
 
   async function readChallenge(token, purpose) {
-    const secret = await secrets.getJwtSecret();
-    const r = jwt.verify(token, secret, { issuer: ISSUER, audience: CHALLENGE_AUDIENCE });
-    return r.ok && r.claims.purpose === purpose && typeof r.claims.sub === 'string' ? r.claims : null;
+    // Also accept the previous signing key, so a key rotation during the 5-minute step does not fail it.
+    const keys = await secrets.getJwtSecrets();
+    for (const secret of [keys.current, keys.previous].filter(Boolean)) {
+      const r = jwt.verify(token, secret, { issuer: ISSUER, audience: CHALLENGE_AUDIENCE });
+      if (r.ok) return r.claims.purpose === purpose && typeof r.claims.sub === 'string' ? r.claims : null;
+    }
+    return null;
+  }
+
+  // Reads the stored authenticator secret. If no key can decrypt it, the user is told to use a recovery code.
+  async function storedSecret(user, req, field = 'mfaSecret') {
+    try {
+      return await mfaSecrets.decryptSecret(user[field], user.id);
+    } catch (error) {
+      if (error.code !== 'MFA_SECRET_UNREADABLE') throw error;
+      logger.error('MFA_SECRET_UNREADABLE', { requestId: req.requestId, userId: user.id });
+      const e = errors.unprocessable('MFA_USE_RECOVERY_CODE', 'Your authenticator code cannot be checked right now. Log in with one of your recovery codes.');
+      e.status = 409;
+      throw e;
+    }
   }
 
   // Called by POST /login after the password is correct and the account is active.
@@ -131,7 +148,7 @@ function createMfa({ users, logger, requireAuth, issueToken, publicUser, verifyP
     if (!user.mfaPendingSecret || Date.now() - Date.parse(user.mfaPendingAt) > SETUP_TTL_MS) {
       throw errors.conflict('MFA_SETUP_EXPIRED', 'Start the setup again: the QR code is older than 10 minutes.');
     }
-    const secret = await mfaSecrets.decryptSecret(user.mfaPendingSecret, user.id);
+    const secret = await storedSecret(user, req, 'mfaPendingSecret');
     const step = totp.verifyCode(secret, code);
     if (step === null) {
       logger.warn('MFA_SETUP_CODE_FAILED', { requestId: req.requestId, userId: user.id });
@@ -167,13 +184,19 @@ function createMfa({ users, logger, requireAuth, issueToken, publicUser, verifyP
     if (user.status !== 'active') throw errors.forbidden('This account has been disabled. Contact the administrator.');
 
     if (input.code) {
-      const secret = await mfaSecrets.decryptSecret(user.mfaSecret, user.id);
+      const secret = await storedSecret(user, req);
       const step = totp.verifyCode(secret, input.code, { afterStep: user.mfaLastStep ?? -1 });
       if (step === null) {
         await recordFailedCode(user, req, 'totp');
         throw errors.unauthorized('The code is not correct.');
       }
-      await users.update(user.pk, user.sk, { mfaLastStep: step });
+      const changes = { mfaLastStep: step };
+      // Encrypted with an older signing-key version: rewrite it with the current one.
+      if (await mfaSecrets.needsReEncrypt(user.mfaSecret)) {
+        changes.mfaSecret = await mfaSecrets.encryptSecret(secret, user.id);
+        logger.info('MFA_SECRET_REENCRYPTED', { requestId: req.requestId, userId: user.id });
+      }
+      await users.update(user.pk, user.sk, changes);
       return res.status(200).json(await finishLogin(user, req));
     }
 
@@ -199,7 +222,7 @@ function createMfa({ users, logger, requireAuth, issueToken, publicUser, verifyP
       throw e;
     }
     if (!user.mfaEnabled) throw errors.conflict('MFA_NOT_ENABLED', 'Two-step login is not on for this account.');
-    const secret = await mfaSecrets.decryptSecret(user.mfaSecret, user.id);
+    const secret = await storedSecret(user, req);
     const step = totp.verifyCode(secret, code, { afterStep: user.mfaLastStep ?? -1 });
     if (!(await verifyPassword(password, user.passwordHash)) || step === null) {
       await recordFailedCode(user, req, 'disable');

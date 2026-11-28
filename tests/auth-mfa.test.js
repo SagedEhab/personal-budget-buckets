@@ -73,7 +73,7 @@ test('AU-03 the authenticator secret is stored encrypted and bound to its user',
   const secret = totp.generateSecret();
   const stored = await mfaSecrets.encryptSecret(secret, 'user-a');
   assert.equal(stored.includes(secret), false);
-  assert.match(stored, /^v1\./);
+  assert.match(stored, /^v2\.local-[0-9a-f]{16}\./, 'records which key version encrypted it');
   assert.equal(await mfaSecrets.decryptSecret(stored, 'user-a'), secret);
   await assert.rejects(() => mfaSecrets.decryptSecret(stored, 'user-b'), 'copied to another user must fail');
 });

@@ -83,3 +83,13 @@ test('AU-17 the normal password rules still apply before the API is asked', asyn
   assert.equal(r.status, 400);
   assert.equal(sent.length, 0, 'invalid input never reaches the external API');
 });
+
+test('AU-30 a timeout while the answer is still arriving also fails open (was a 500 on Floci)', async () => {
+  breached.setFetch(async () => ({
+    ok: true,
+    status: 200,
+    text: async () => { const e = new Error('The operation was aborted due to timeout'); e.name = 'TimeoutError'; throw e; }
+  }));
+  assert.deepEqual(await breached.checkPassword('x'), { checked: false, reason: 'timeout' });
+  assert.equal((await register('Slow-answer-river-7')).status, 201);
+});

@@ -1,6 +1,6 @@
 # Security and end-to-end tests: Auth and Insights services (Omar), run on Floci
 
-Run: 2026-11-27T18:00:41.944Z against http://31284765bb.execute-api.localhost.floci.io:4566. Script: tests/security/auth-security.mjs
+Run: 2026-11-28T17:30:36.856Z against http://31284765bb.execute-api.localhost.floci.io:4566. Script: tests/security/auth-security.mjs
 
 | Test ID | Category | Scenario | Expected | Actual | Pass/Fail |
 |---|---|---|---|---|---|
