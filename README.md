@@ -1,8 +1,4 @@
-# Personal Budget Buckets: Team 04 (AI-assisted draft)
-
-> **AI-assisted draft. The team must edit it before submission.** Written with Claude (Anthropic) on
-> 21–22 Nov 2026 and declared in the report's Appendix A. Each member must read, run and be able to
-> explain their own service before submitting it.
+# Personal Budget Buckets: Team 04 
 
 26CSCN29H Cloud Computing and Cloud Security. Owners: Buckets & Budgets: **Saged Ehab (244694)** ·
 Transactions: **Salma Amir** · Insights & Reports: **Omar Mohamed** · Auth: shared.
