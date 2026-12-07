@@ -12,7 +12,7 @@
 const crypto = require('crypto');
 
 const API = 'https://api.pwnedpasswords.com/range/'; // fixed URL: no SSRF, only the 5-character prefix varies
-const TIMEOUT_MS = 2500;
+const TIMEOUT_MS = 6000;
 
 let fetchImpl = (...args) => fetch(...args);
 // Tests replace the network call with a fake (no internet needed).
